@@ -2,9 +2,13 @@
 Type=Application
 Name=FlamentineSwitcher
 Comment=Keyboard layout switcher and text conversion utility for Plasma
-Exec=flamentine-switcher
+Exec=@FLAMENTINE_SWITCHER_EXECUTABLE@
 Icon=input-keyboard
 Categories=Utility;Qt;
 StartupNotify=false
 X-KDE-autostart-phase=2
+Actions=TransliterateSelection;
 
+[Desktop Action TransliterateSelection]
+Name=Transliterate selected text
+Exec=@FLAMENTINE_SWITCHER_EXECUTABLE@ --transliterate-selection

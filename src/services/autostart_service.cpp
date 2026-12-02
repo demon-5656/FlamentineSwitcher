@@ -1,7 +1,9 @@
 #include "flamentine_switcher/services/autostart_service.h"
 
+#include <QCoreApplication>
 #include <QDir>
 #include <QFile>
+#include <QSaveFile>
 #include <QStandardPaths>
 
 namespace FlamentineSwitcher::Services {
@@ -18,11 +20,7 @@ bool AutostartService::setEnabled(const bool enabled) const {
     }
 
     QFile file(desktopFilePath());
-    if (!file.exists()) {
-        return true;
-    }
-
-    if (!file.remove()) {
+    if (file.exists() && !file.remove()) {
         lastError_ = QStringLiteral("Failed to remove autostart entry: %1").arg(file.errorString());
         return false;
     }
@@ -44,24 +42,35 @@ bool AutostartService::writeDesktopFile() const {
     QFileInfo info(path);
     QDir().mkpath(info.dir().absolutePath());
 
-    QFile file(path);
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Truncate)) {
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
         lastError_ = QStringLiteral("Failed to open autostart file: %1").arg(file.errorString());
         return false;
     }
 
-    file.write(
+    const QString executable = QCoreApplication::applicationFilePath();
+    if (executable.isEmpty()) {
+        lastError_ = QStringLiteral("Unable to determine the FlamentineSwitcher executable path");
+        return false;
+    }
+
+    const QString desktopEntry = QStringLiteral(
         "[Desktop Entry]\n"
         "Type=Application\n"
         "Name=FlamentineSwitcher\n"
         "Comment=Keyboard layout switcher and text conversion utility\n"
-        "Exec=flamentine-switcher\n"
+        "Exec=%1\n"
         "Icon=input-keyboard\n"
         "OnlyShowIn=KDE;\n"
-        "X-KDE-autostart-phase=2\n");
-    file.close();
+        "X-KDE-autostart-phase=2\n"
+        "Terminal=false\n"
+        "NoDisplay=true\n")
+                                     .arg(executable);
+    if (file.write(desktopEntry.toUtf8()) != desktopEntry.toUtf8().size() || !file.commit()) {
+        lastError_ = QStringLiteral("Failed to save autostart file: %1").arg(file.errorString());
+        return false;
+    }
     return true;
 }
 
 }  // namespace FlamentineSwitcher::Services
-
