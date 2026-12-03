@@ -1,6 +1,7 @@
 #include "flamentine_switcher/core/application_controller.h"
 
 #include <QClipboard>
+#include <QDebug>
 #include <QDBusInterface>
 #include <QDBusReply>
 #include <QGuiApplication>
@@ -16,6 +17,7 @@
 #include "flamentine_switcher/core/rules.h"
 #include "flamentine_switcher/core/settings_manager.h"
 #include "flamentine_switcher/services/autostart_service.h"
+#include "flamentine_switcher/services/rfid_reader_service.h"
 #include "flamentine_switcher/ui/notifications.h"
 #include "flamentine_switcher/ui/settings_window.h"
 #include "flamentine_switcher/ui/tray_icon.h"
@@ -70,6 +72,7 @@ std::optional<FlamentineSwitcher::Conversion::ConversionDirection> directionForT
 
 ApplicationController::ApplicationController(SettingsManager& settingsManager,
                                              Services::AutostartService& autostartService,
+                                             Services::RfidReaderService& rfidReaderService,
                                              Backends::Layout::ILayoutBackend& layoutBackend,
                                              Backends::Hotkeys::IHotkeyBackend& hotkeyBackend,
                                              Backends::Text::ITextInputBackend& textInputBackend,
@@ -81,6 +84,7 @@ ApplicationController::ApplicationController(SettingsManager& settingsManager,
     : QObject(parent)
     , settingsManager_(settingsManager)
     , autostartService_(autostartService)
+    , rfidReaderService_(rfidReaderService)
     , layoutBackend_(layoutBackend)
     , hotkeyBackend_(hotkeyBackend)
     , textInputBackend_(textInputBackend)
@@ -100,6 +104,19 @@ ApplicationController::ApplicationController(SettingsManager& settingsManager,
     connect(&trayIcon_, &Ui::TrayIcon::openSettingsRequested, this, &ApplicationController::openSettings);
     connect(&trayIcon_, &Ui::TrayIcon::quitRequested, qApp, &QCoreApplication::quit);
     connect(&settingsWindow_, &Ui::SettingsWindow::configApplied, this, &ApplicationController::applyConfig);
+    connect(&rfidReaderService_, &Services::RfidReaderService::statusChanged,
+            &settingsWindow_, &Ui::SettingsWindow::showRfidStatus);
+    connect(&rfidReaderService_, &Services::RfidReaderService::failed, this, [this](const QString& error) {
+        config_.rfidReaderEnabled = false;
+        QString message = error;
+        if (!settingsManager_.save(config_)) {
+            message += QStringLiteral("; не удалось сохранить отключение RFID: %1").arg(settingsManager_.lastError());
+        }
+        settingsWindow_.loadFromConfig(config_);
+        settingsWindow_.showSaveResult(false, message);
+        qWarning().noquote() << message;
+        notifyWarning(message);
+    });
     connect(&hotkeyBackend_, &Backends::Hotkeys::IHotkeyBackend::hotkeyTriggered, this, &ApplicationController::handleHotkeyAction);
     connect(&layoutBackend_, &Backends::Layout::ILayoutBackend::layoutChanged, this, &ApplicationController::refreshLayout);
     connect(qApp, &QCoreApplication::aboutToQuit, this, &ApplicationController::persistLayoutMemory);
@@ -111,6 +128,7 @@ void ApplicationController::initialize() {
     settingsWindow_.loadFromConfig(config_);
     trayIcon_.setEnabledState(config_.enabled);
     autostartService_.setEnabled(config_.autoStart);
+    rfidReaderService_.setEnabled(config_.rfidReaderEnabled);
     registerHotkeys();
     clearLayoutMemoryIfDisabled();
     trayIcon_.show();
@@ -378,12 +396,16 @@ bool ApplicationController::allowCurrentTargetEntries(const bool allowApp, const
 }
 
 void ApplicationController::applyConfig(const AppConfig& config) {
+    const bool previousRfidEnabled = config_.rfidReaderEnabled;
     config_ = config;
     Utils::Logging::initialize(config_.logging);
 
     const bool settingsSaved = settingsManager_.save(config_);
     const QString settingsError = settingsManager_.lastError();
     if (!settingsSaved) {
+        // Never start a newly enabled reader if opt-in could not be saved.
+        // Disabling, however, must stop it even when the config disk is unwritable.
+        config_.rfidReaderEnabled = config.rfidReaderEnabled && previousRfidEnabled;
         notifyWarning(settingsError);
     }
 
@@ -405,6 +427,9 @@ void ApplicationController::applyConfig(const AppConfig& config) {
     clearLayoutMemoryIfDisabled();
     refreshLayout();
     emit enabledChanged(config_.enabled);
+    if (settingsSaved || !config_.rfidReaderEnabled) {
+        rfidReaderService_.setEnabled(config_.rfidReaderEnabled);
+    }
 }
 
 void ApplicationController::importConfig(const QString& filePath) {

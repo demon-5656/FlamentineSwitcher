@@ -73,6 +73,7 @@ AppConfig AppConfig::fromJsonObject(const QJsonObject& object) {
     config.version = object.value(QStringLiteral("version")).toInt(config.version);
     config.notificationsEnabled = object.value(QStringLiteral("notificationsEnabled")).toBool(config.notificationsEnabled);
     config.autoStart = object.value(QStringLiteral("autoStart")).toBool(config.autoStart);
+    config.rfidReaderEnabled = object.value(QStringLiteral("rfidReaderEnabled")).toBool(false);
     config.conversion = ConversionConfig::fromJsonObject(object.value(QStringLiteral("conversion")).toObject());
     return config;
 }
@@ -82,6 +83,7 @@ QJsonObject AppConfig::toJsonObject() const {
         {QStringLiteral("version"), 2},
         {QStringLiteral("notificationsEnabled"), notificationsEnabled},
         {QStringLiteral("autoStart"), autoStart},
+        {QStringLiteral("rfidReaderEnabled"), rfidReaderEnabled},
         {QStringLiteral("conversion"), conversion.toJsonObject()},
     };
 }

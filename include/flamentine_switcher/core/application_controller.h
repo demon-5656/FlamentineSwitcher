@@ -27,6 +27,7 @@ class IWindowBackend;
 
 namespace FlamentineSwitcher::Services {
 class AutostartService;
+class RfidReaderService;
 }
 
 namespace FlamentineSwitcher::Ui {
@@ -45,6 +46,7 @@ class ApplicationController : public QObject {
 public:
     ApplicationController(SettingsManager& settingsManager,
                           Services::AutostartService& autostartService,
+                          Services::RfidReaderService& rfidReaderService,
                           Backends::Layout::ILayoutBackend& layoutBackend,
                           Backends::Hotkeys::IHotkeyBackend& hotkeyBackend,
                           Backends::Text::ITextInputBackend& textInputBackend,
@@ -112,6 +114,7 @@ private:
 
     SettingsManager& settingsManager_;
     Services::AutostartService& autostartService_;
+    Services::RfidReaderService& rfidReaderService_;
     Backends::Layout::ILayoutBackend& layoutBackend_;
     Backends::Hotkeys::IHotkeyBackend& hotkeyBackend_;
     Backends::Text::ITextInputBackend& textInputBackend_;

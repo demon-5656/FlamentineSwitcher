@@ -13,6 +13,8 @@ public:
 
 private:
     bool writeDesktopFile() const;
+    bool writeStartupScript() const;
+    QString startupScriptPath() const;
 
     mutable QString lastError_;
 };

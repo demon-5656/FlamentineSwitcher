@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.26)
 
 project(
     FlamentineSwitcher
-    VERSION 0.1.2
+    VERSION 0.1.3
     DESCRIPTION "Keyboard layout switcher and text conversion utility for KDE Plasma"
     LANGUAGES CXX
 )
@@ -132,6 +132,20 @@ target_link_libraries(flamentine_ui
         flamentine_utils
 )
 
+add_library(flamentine_rfid
+    include/flamentine_switcher/services/rfid_reader_service.h
+    src/services/rfid_reader_service.cpp
+)
+target_include_directories(flamentine_rfid PUBLIC include)
+target_link_libraries(flamentine_rfid PUBLIC Qt6::Core)
+file(RELATIVE_PATH FLAMENTINE_RFID_RELATIVE_HELPER
+    "${CMAKE_INSTALL_FULL_BINDIR}"
+    "${CMAKE_INSTALL_FULL_LIBEXECDIR}/flamentine-switcher/rfid_reader.py")
+target_compile_definitions(flamentine_rfid PRIVATE
+    FLAMENTINE_RFID_RELATIVE_HELPER="${FLAMENTINE_RFID_RELATIVE_HELPER}"
+    FLAMENTINE_RFID_INSTALLED_HELPER="${CMAKE_INSTALL_FULL_LIBEXECDIR}/flamentine-switcher/rfid_reader.py"
+    FLAMENTINE_RFID_SOURCE_HELPER="${CMAKE_CURRENT_SOURCE_DIR}/tools/rfid_reader.py"
+)
 add_library(flamentine_services
     include/flamentine_switcher/services/dbus_service.h
     src/services/dbus_service.cpp
@@ -142,6 +156,7 @@ target_link_libraries(flamentine_services
     PUBLIC
         Qt6::Core
         Qt6::DBus
+        flamentine_rfid
         flamentine_core
         flamentine_ui
         flamentine_utils
@@ -178,15 +193,18 @@ if(FLAMENTINE_SWITCHER_BASELINE_X86_64)
 endif()
 
 install(TARGETS flamentine-switcher RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(PROGRAMS tools/rfid_reader.py DESTINATION ${CMAKE_INSTALL_LIBEXECDIR}/flamentine-switcher)
 install(
     FILES "${CMAKE_CURRENT_BINARY_DIR}/flamentine-switcher.desktop"
     DESTINATION ${CMAKE_INSTALL_DATADIR}/applications
 )
 install(
     FILES
+        LICENSE
         README.md
         docs/kde-integration.md
         docs/wayland-limitations.md
+        docs/rfid-reader.md
     DESTINATION ${CMAKE_INSTALL_DOCDIR}
 )
 
@@ -201,6 +219,12 @@ set(CPACK_GENERATOR "TGZ")
 include(CPack)
 
 if(BUILD_TESTING)
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME rfid_helper_tests
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_rfid_reader.py")
+        set_tests_properties(rfid_helper_tests PROPERTIES ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1")
+    endif()
     qt_add_executable(conversion_tests tests/conversion_tests.cpp)
     target_include_directories(conversion_tests PRIVATE include)
     target_link_libraries(conversion_tests PRIVATE Qt6::Test flamentine_conversion)
@@ -210,6 +234,15 @@ if(BUILD_TESTING)
     target_include_directories(config_tests PRIVATE include)
     target_link_libraries(config_tests PRIVATE Qt6::Test flamentine_core)
     add_test(NAME config_tests COMMAND config_tests)
+
+    qt_add_executable(rfid_reader_tests tests/rfid_reader_tests.cpp)
+    target_link_libraries(rfid_reader_tests PRIVATE Qt6::Test flamentine_rfid)
+    add_test(NAME rfid_reader_tests COMMAND rfid_reader_tests)
+
+    qt_add_executable(settings_window_tests tests/settings_window_tests.cpp)
+    target_link_libraries(settings_window_tests PRIVATE Qt6::Test flamentine_ui)
+    add_test(NAME settings_window_tests COMMAND settings_window_tests)
+    set_tests_properties(settings_window_tests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
     qt_add_executable(rules_tests tests/rules_tests.cpp)
     target_include_directories(rules_tests PRIVATE include)

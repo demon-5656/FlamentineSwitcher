@@ -26,6 +26,13 @@ SettingsWindow::SettingsWindow(QWidget* parent)
     rootLayout->addWidget(autostartCheckBox_);
     rootLayout->addWidget(notificationsCheckBox_);
     rootLayout->addWidget(switchLayoutAfterConversionCheckBox_);
+    rfidReaderCheckBox_ = new QCheckBox(QStringLiteral("Использовать считыватель RFID"));
+    rfidReaderCheckBox_->setObjectName(QStringLiteral("rfidReaderEnabled"));
+    rfidReaderCheckBox_->setToolTip(QStringLiteral("Номер карты вводится текстом в активное поле без Enter."));
+    rootLayout->addWidget(rfidReaderCheckBox_);
+    rfidStatusLabel_ = new QLabel(QStringLiteral("RFID: выключен"));
+    rfidStatusLabel_->setWordWrap(true);
+    rootLayout->addWidget(rfidStatusLabel_);
 
     saveStatusLabel_ = new QLabel;
     saveStatusLabel_->setWordWrap(true);
@@ -43,6 +50,7 @@ void SettingsWindow::loadFromConfig(const FlamentineSwitcher::Core::AppConfig& c
     currentConfig_ = config;
     notificationsCheckBox_->setChecked(config.notificationsEnabled);
     autostartCheckBox_->setChecked(config.autoStart);
+    rfidReaderCheckBox_->setChecked(config.rfidReaderEnabled);
     switchLayoutAfterConversionCheckBox_->setChecked(config.conversion.switchLayoutAfterConversion);
     saveStatusLabel_->setVisible(false);
 }
@@ -51,6 +59,7 @@ FlamentineSwitcher::Core::AppConfig SettingsWindow::buildConfig() const {
     auto config = currentConfig_;
     config.notificationsEnabled = notificationsCheckBox_->isChecked();
     config.autoStart = autostartCheckBox_->isChecked();
+    config.rfidReaderEnabled = rfidReaderCheckBox_->isChecked();
     config.conversion.switchLayoutAfterConversion = switchLayoutAfterConversionCheckBox_->isChecked();
     return config;
 }
@@ -63,6 +72,10 @@ void SettingsWindow::showSaveResult(const bool success, const QString& message) 
 
 void SettingsWindow::apply() {
     emit configApplied(buildConfig());
+}
+
+void SettingsWindow::showRfidStatus(const QString& message) {
+    rfidStatusLabel_->setText(message);
 }
 
 }  // namespace FlamentineSwitcher::Ui

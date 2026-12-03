@@ -1,6 +1,8 @@
 #include <QtTest>
+#include <QTemporaryDir>
 
 #include "flamentine_switcher/core/config.h"
+#include "flamentine_switcher/core/settings_manager.h"
 
 class ConfigTests : public QObject {
     Q_OBJECT
@@ -8,6 +10,7 @@ class ConfigTests : public QObject {
 private slots:
     void defaultsRoundTrip();
     void loadsCustomValues();
+    void rfidIsOptInAndPersists();
     void legacyOptionsAreIgnoredAndMinimalConfigIsWritten();
 };
 
@@ -21,6 +24,30 @@ void ConfigTests::defaultsRoundTrip() {
     QCOMPARE(roundTrip.requireAllowedTargets, defaults.requireAllowedTargets);
     QCOMPARE(roundTrip.rememberLayoutPerWindow, defaults.rememberLayoutPerWindow);
     QCOMPARE(roundTrip.rememberLayoutPerApp, defaults.rememberLayoutPerApp);
+}
+
+void ConfigTests::rfidIsOptInAndPersists() {
+    using FlamentineSwitcher::Core::AppConfig;
+    QVERIFY(!AppConfig::defaults().rfidReaderEnabled);
+    QVERIFY(!AppConfig::fromJsonObject({}).rfidReaderEnabled);
+    QVERIFY(!AppConfig::fromJsonObject({{QStringLiteral("rfidReaderEnabled"), QStringLiteral("true")}}).rfidReaderEnabled);
+    auto config = AppConfig::defaults();
+    config.rfidReaderEnabled = true;
+    QVERIFY(config.toJsonObject().value(QStringLiteral("rfidReaderEnabled")).toBool());
+    QVERIFY(AppConfig::fromJsonObject(config.toJsonObject()).rfidReaderEnabled);
+    config.rfidReaderEnabled = false;
+    QVERIFY(!AppConfig::fromJsonObject(config.toJsonObject()).rfidReaderEnabled);
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    FlamentineSwitcher::Core::SettingsManager manager;
+    const auto path = directory.filePath(QStringLiteral("config.json"));
+    for (bool enabled : {true, false}) {
+        config.rfidReaderEnabled = enabled;
+        QVERIFY(manager.exportConfig(path, config));
+        const auto loaded = manager.importConfig(path);
+        QVERIFY(loaded.has_value());
+        QCOMPARE(loaded->rfidReaderEnabled, enabled);
+    }
 }
 
 void ConfigTests::loadsCustomValues() {

@@ -49,6 +49,7 @@ struct AppConfig {
     bool rememberLayoutPerApp = false;
     bool notificationsEnabled = true;
     bool autoStart = false;
+    bool rfidReaderEnabled = false;
     // A manual action is safe by intent: no background interception or allowlist is
     // needed for the default, one-click workflow.
     bool requireAllowedTargets = false;

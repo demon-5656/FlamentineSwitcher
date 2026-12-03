@@ -22,6 +22,7 @@
 #include "flamentine_switcher/core/settings_manager.h"
 #include "flamentine_switcher/services/autostart_service.h"
 #include "flamentine_switcher/services/dbus_service.h"
+#include "flamentine_switcher/services/rfid_reader_service.h"
 #include "flamentine_switcher/ui/notifications.h"
 #include "flamentine_switcher/ui/settings_window.h"
 #include "flamentine_switcher/ui/tray_icon.h"
@@ -177,9 +178,11 @@ int main(int argc, char* argv[]) {
     FlamentineSwitcher::Ui::Notifications notifications(trayIcon.systemTrayIcon());
     FlamentineSwitcher::Ui::SettingsWindow settingsWindow;
     FlamentineSwitcher::Services::AutostartService autostartService;
+    FlamentineSwitcher::Services::RfidReaderService rfidReaderService;
 
     FlamentineSwitcher::Core::ApplicationController controller(settingsManager,
                                                                autostartService,
+                                                               rfidReaderService,
                                                                *layoutBackend,
                                                                *hotkeyBackend,
                                                                *textInputBackend,

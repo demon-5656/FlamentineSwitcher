@@ -10,4 +10,6 @@ flamentine-switcher-*-linux-x86_64.tar.gz
 *.autosave
 *.swp
 *.log
+__pycache__/
+*.pyc
 
